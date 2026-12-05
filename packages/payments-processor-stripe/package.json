@@ -1,9 +1,15 @@
 {
-  "name": "@selfmail/payments",
+  "name": "@selfmail/payments-processor-stripe",
   "module": "src/index.ts",
   "type": "module",
   "scripts": {
     "typecheck": "bun check"
+  },
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    }
   },
   "devDependencies": {
     "@types/bun": "latest"
@@ -12,6 +18,6 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "effect": "^4.0.4"
+    "effect": "^4.2.0"
   }
 }

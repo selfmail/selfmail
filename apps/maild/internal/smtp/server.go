@@ -10,7 +10,7 @@ import (
 	"github.com/selfmail/selfmail/apps/maild/internal/recipient"
 )
 
-// The Backend implements SMTP server methods.
+// Basically a tyescript object with methods for handling smtp connection
 type Backend struct{}
 
 // NewSession is called after client greeting (EHLO, HELO).

@@ -1,5 +1,6 @@
 import { BunSocket } from "@effect/platform-bun";
-import { Context, Data, Deferred, Effect, Layer, Ref, Stream } from "effect";
+import { Context, Data, Effect, Layer, Stream } from "effect";
+import { Socket } from "effect/socket";
 import { AppConfig } from "../../config";
 import type { Evidence } from "../../domain/evidence";
 
@@ -52,33 +53,21 @@ const scanAttachment = Effect.fn("@selfmail/spam/ClamAVScanAttachment")(
           openTimeout: timeout,
         });
         const writer = yield* socket.writer;
-        const response = yield* Deferred.make<string>();
-        const received = yield* Ref.make("");
+        const pull = yield* Socket.readerBytes(socket);
         const decoder = new TextDecoder();
 
-        const read = socket
-          .run((data) =>
-            Effect.gen(function* () {
-              const current = yield* Ref.updateAndGet(
-                received,
-                (value) => value + decoder.decode(data, { stream: true })
-              );
-
-              if (current.includes("\0")) {
-                yield* Deferred.succeed(response, current);
-              }
-            })
-          )
-          .pipe(
-            Effect.andThen(
-              Effect.fail(
-                new Error("ClamAV closed the connection without a response")
-              )
-            )
-          );
+        const read = Effect.gen(function* () {
+          let response = "";
+          while (!response.includes("\0")) {
+            for (const data of yield* pull) {
+              response += decoder.decode(data, { stream: true });
+            }
+          }
+          return response;
+        });
 
         const protocol = Effect.gen(function* () {
-          yield* writer(INSTREAM_COMMAND);
+          yield* writer.write(INSTREAM_COMMAND);
           yield* Stream.fromReadableStream({
             evaluate: () => attachment.stream(),
             onError: (cause) => cause,
@@ -88,14 +77,14 @@ const scanAttachment = Effect.fn("@selfmail/spam/ClamAVScanAttachment")(
               Effect.gen(function* () {
                 const size = Buffer.allocUnsafe(4);
                 size.writeUInt32BE(data.byteLength);
-                yield* writer(size);
-                yield* writer(data);
+                yield* writer.write(size);
+                yield* writer.write(data);
               })
             )
           );
-          yield* writer(END_OF_STREAM);
+          yield* writer.write(END_OF_STREAM);
 
-          return yield* Deferred.await(response);
+          return yield* Effect.never;
         });
 
         return yield* Effect.raceFirst(protocol, read).pipe(

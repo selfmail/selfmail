@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "bullmq": "^6.3.4",
-    "effect": "^4.0.0-rc.113",
+    "effect": "^4.2.0",
     "ioredis": "^6.0.0",
     "@selfmail/db": "workspace:*",
     "zod": "^4.6.1"

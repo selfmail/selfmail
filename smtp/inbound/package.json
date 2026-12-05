@@ -16,7 +16,7 @@
     "@selfmail/logging": "workspace:*",
     "@selfmail/inbound-queue": "workspace:*",
     "@selfmail/redis": "workspace:*",
-    "effect": "^3.19.15",
+    "effect": "^4.2.0",
     "mailparser": "^3.7.2",
     "smtp-server": "^3.18.0",
     "zod": "^4.3.5",

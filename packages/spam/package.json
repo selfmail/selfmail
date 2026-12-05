@@ -12,9 +12,9 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@effect/language-service": "^0.87.2",
-    "@effect/platform-bun": "^4.0.0-rc.112",
+    "@effect/language-service": "^0.87.5",
+    "@effect/platform-bun": "^4.2.0",
     "bullmq": "^5.61.2",
-    "effect": "^4.0.0-rc.112"
+    "effect": "^4.2.0"
   }
 }

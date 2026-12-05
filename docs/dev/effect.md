@@ -5,12 +5,11 @@ and keep durable delivery guarantees in the database and job queue.
 
 ## 1. Pick the right version first
 
-Selfmail currently declares Effect 3 in `smtp/inbound`, Effect 4 release candidates
-in several packages (including `queues/domain-queue`), and Effect 4 in payments.
-The examples below target **Effect 4** and were checked against the locally installed
-`4.0.0-rc.117`. They are tutorial examples, not changes to the mail pipeline.
-Do not pass Effect values, contexts, or layers across incompatible versions. Check
-the owning package before copying code; align versions as a separate migration.
+Selfmail's direct Effect dependencies use **Effect 4.2.0** (`^4.2.0`), with
+`@effect/platform-bun` on the matching version. Third-party tools may retain their
+own older Effect dependencies; do not override those across incompatible versions.
+The examples below target **Effect 4**. They are tutorial examples, not changes to
+the mail pipeline. Use the owning workspace's dependency when copying code.
 
 For a sandbox outside this repository:
 
@@ -18,7 +17,7 @@ For a sandbox outside this repository:
 mkdir effect-lab
 cd effect-lab
 bun init -y
-bun add effect@4.0.0-rc.117
+bun add effect@4.2.0
 # Save an example as index.ts, then:
 bun run index.ts
 ```
@@ -311,7 +310,7 @@ if (!exists) throw new Error("Expected email-1 to exist");
 ```
 
 A real repository should declare typed storage errors and wrap database calls using
-`tryPromise`. Use `Layer.effect`/`Layer.scoped` for constructed services/resources;
+`tryPromise`. Use `Layer.effect` with `Effect.acquireRelease` for owned resources;
 keep the layer/runtime alive for the worker lifetime, rather than opening a database
 pool for every job. See [services](https://effect.website/docs/v4/requirements-management/services).
 

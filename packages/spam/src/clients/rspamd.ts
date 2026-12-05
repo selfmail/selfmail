@@ -12,11 +12,13 @@ export interface RspamdResult {
   }>;
 }
 
-export class RspamdClient extends Context.Tag("@selfmail/spam/RspamdClient")<
+export interface RspamdClientShape {
+  readonly scan: (
+    message: Uint8Array
+  ) => Effect.Effect<RspamdResult, RspamdClientError>;
+}
+
+export class RspamdClient extends Context.Service<
   RspamdClient,
-  {
-    readonly scan: (
-      message: Uint8Array
-    ) => Effect.Effect<RspamdResult, RspamdClientError>;
-  }
->() {}
+  RspamdClientShape
+>()("@selfmail/spam/RspamdClient") {}

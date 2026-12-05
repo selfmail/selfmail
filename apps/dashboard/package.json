@@ -6,7 +6,7 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "SELFMAIL_AUTH_URL=http://localhost:3010 portless dashboard.selfmail --app-port 3020 vite dev",
+    "dev": "portless dashboard.selfmail --app-port 3020 vite dev",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -29,6 +29,7 @@
     "@selfmail/ui": "workspace:*",
     "@selfmail/web-ratelimit": "workspace:*",
     "@t3-oss/env-core": "^0.13.11",
+    "@tabler/icons-react": "^3.50.0",
     "@tailwindcss/vite": "^4.3.0",
     "@tanstack/react-devtools": "latest",
     "@tanstack/react-query": "5.104.2",
@@ -40,7 +41,7 @@
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/router-plugin": "1.168.45",
     "cmdk": "^1.1.1",
-    "effect": "^4.0.0-rc.117",
+    "effect": "^4.2.0",
     "env.style": "^1.0.1",
     "lucide-react": "^0.545.0",
     "motion": "^12.42.2",

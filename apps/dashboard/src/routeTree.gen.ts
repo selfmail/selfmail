@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthedRouteImport } from './routes/_authed'
+import { Route as LayoutPreviewRouteImport } from './routes/layout-preview'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as ApiRealtimeRouteImport } from './routes/api/realtime'
 import { Route as AuthedWorkspaceSlugWorkspaceRouteImport } from './routes/_authed/$workspaceSlug/_workspace'
@@ -31,6 +32,11 @@ import { Route as AuthedWorkspaceSlugWorkspaceConsoleWorkflowsIndexRouteImport }
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LayoutPreviewRoute = LayoutPreviewRouteImport.update({
+  id: '/layout-preview',
+  path: '/layout-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
@@ -140,6 +146,7 @@ const AuthedWorkspaceSlugWorkspaceConsoleWorkflowsIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
+  '/layout-preview': typeof LayoutPreviewRoute
   '/api/realtime': typeof ApiRealtimeRoute
   '/$workspaceSlug': typeof AuthedWorkspaceSlugWorkspaceConsoleRouteWithChildren
   '/onboarding/': typeof AuthedOnboardingIndexRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/$workspaceSlug/workflows/': typeof AuthedWorkspaceSlugWorkspaceConsoleWorkflowsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/layout-preview': typeof LayoutPreviewRoute
   '/api/realtime': typeof ApiRealtimeRoute
   '/': typeof AuthedIndexRoute
   '/onboarding': typeof AuthedOnboardingIndexRoute
@@ -178,6 +186,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
+  '/layout-preview': typeof LayoutPreviewRoute
   '/api/realtime': typeof ApiRealtimeRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/$workspaceSlug/_workspace': typeof AuthedWorkspaceSlugWorkspaceRouteWithChildren
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/layout-preview'
     | '/api/realtime'
     | '/$workspaceSlug'
     | '/onboarding/'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/$workspaceSlug/workflows/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/layout-preview'
     | '/api/realtime'
     | '/'
     | '/onboarding'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authed'
+    | '/layout-preview'
     | '/api/realtime'
     | '/_authed/'
     | '/_authed/$workspaceSlug/_workspace'
@@ -260,6 +272,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthedRoute: typeof AuthedRouteWithChildren
+  LayoutPreviewRoute: typeof LayoutPreviewRoute
   ApiRealtimeRoute: typeof ApiRealtimeRoute
 }
 
@@ -270,6 +283,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/layout-preview': {
+      id: '/layout-preview'
+      path: '/layout-preview'
+      fullPath: '/layout-preview'
+      preLoaderRoute: typeof LayoutPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/': {
@@ -484,6 +504,7 @@ const AuthedRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
+  LayoutPreviewRoute: LayoutPreviewRoute,
   ApiRealtimeRoute: ApiRealtimeRoute,
 }
 export const routeTree = rootRouteImport

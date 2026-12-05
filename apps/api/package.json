@@ -9,6 +9,7 @@
     "@polar-sh/elysia": "latest",
     "@polar-sh/sdk": "latest",
     "bullmq": "^5.61.2",
+    "effect": "^4.2.0",
     "elysia": "latest",
     "ioredis": "latest",
     "zod": "^4.1.12"
