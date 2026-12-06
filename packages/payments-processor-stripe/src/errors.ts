@@ -21,3 +21,9 @@ export class PaymentsError extends Data.TaggedError("PaymentsError")<{
   message: string;
   cause: unknown;
 }> {}
+
+export class StripePriceNotFoundError extends Data.TaggedError(
+  "StripePriceNotFoundError"
+)<{
+  priceId: string;
+}> {}
