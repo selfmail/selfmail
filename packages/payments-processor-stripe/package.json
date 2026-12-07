@@ -18,6 +18,7 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "effect": "^4.2.0"
+    "effect": "^4.2.1",
+    "stripe": "^23.1.0"
   }
 }

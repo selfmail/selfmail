@@ -1,0 +1,18 @@
+{
+  "name": "@selfmail/payments",
+  "module": "src/index.ts",
+  "type": "module",
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "effect": "^4.2.1",
+    "@selfmail/payments-processor-stripe": "workspace:*"
+  }
+}

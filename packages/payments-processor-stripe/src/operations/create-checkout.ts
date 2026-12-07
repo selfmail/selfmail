@@ -1,7 +1,7 @@
 import { Effect, Schedule } from "effect";
 import type Stripe from "stripe";
 import { PaymentsError } from "../errors";
-import { StripeClient } from "../services/stripe";
+import { StripeService } from "../services/stripe";
 
 export interface CheckoutParams {
   priceId: string;
@@ -22,7 +22,7 @@ export const createCheckout = Effect.fn("Payments/createCheckout")(function* ({
   customerId,
   metadata,
 }: CheckoutParams) {
-  const stripe = yield* StripeClient;
+  const stripe = yield* StripeService;
 
   const session = yield* Effect.tryPromise({
     try: () =>

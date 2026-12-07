@@ -4,11 +4,11 @@ import {
   PaymentsError,
   SubscriptionNotFoundError,
 } from "../errors";
-import { StripeClient } from "../services/stripe";
+import { StripeService } from "../services/stripe";
 
 export const decreaseSeatCount = Effect.fn("Payments/decreaseSeatCount")(
   function* (subscriptionId: string) {
-    const stripe = yield* StripeClient;
+    const stripe = yield* StripeService;
 
     const subscription = yield* Effect.tryPromise({
       try: () => stripe.subscriptions.retrieve(subscriptionId),

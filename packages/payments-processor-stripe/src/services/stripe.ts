@@ -6,10 +6,10 @@ export const StripeConfig = Config.all({
   webhookSecret: Config.Redacted("STRIPE_WEBHOOK_SECRET"),
 });
 
-export const StripeClient = Context.Service<Stripe>("selfmail/StripeClient");
+export const StripeService = Context.Service<Stripe>("selfmail/StripeService");
 
 export const StripeLive = Layer.effect(
-  StripeClient,
+  StripeService,
   Effect.gen(function* () {
     const config = yield* StripeConfig;
 
