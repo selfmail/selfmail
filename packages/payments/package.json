@@ -12,7 +12,9 @@
     "typescript": "^7"
   },
   "dependencies": {
+    "@selfmail/effect-permissions": "workspace:*",
     "effect": "^4.2.1",
+    "@selfmail/db-drizzle": "workspace:*",
     "@selfmail/payments-processor-stripe": "workspace:*"
   }
 }

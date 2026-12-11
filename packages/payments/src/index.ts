@@ -1,19 +1,13 @@
-import {
-  StripePayments,
-  StripePaymentsLive,
-} from "@selfmail/payments-processor-stripe";
+import { StripePaymentsLive } from "@selfmail/payments-processor-stripe";
 import { Context, Effect, Layer } from "effect";
 import { type CheckoutParams, checkout } from "./operations/checkout";
 
 export class PaymentsService extends Context.Service<PaymentsService>()(
   "selfmail/Payments",
   {
-    make: Effect.gen(function* () {
-      const stripe = yield* StripePayments;
-
+    make: Effect.sync(() => {
       return {
-        checkout: (params: CheckoutParams) =>
-          checkout(params).pipe(Effect.provideService(StripePayments, stripe)),
+        checkout: (params: CheckoutParams) => checkout(params),
       };
     }),
   }

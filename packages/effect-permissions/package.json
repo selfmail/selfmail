@@ -1,0 +1,24 @@
+{
+  "name": "@selfmail/effect-permissions",
+  "module": "src/index.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "@selfmail/db-drizzle": "workspace:*",
+    "effect": "^4.2.1"
+  }
+}

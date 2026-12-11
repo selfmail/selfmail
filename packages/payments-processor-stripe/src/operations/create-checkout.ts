@@ -58,5 +58,5 @@ export const createCheckout = Effect.fn("Payments/createCheckout")(function* ({
     });
   }
 
-  return session.url;
+  return session;
 });

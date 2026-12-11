@@ -186,6 +186,18 @@ export function defineWorkspaceRelations(schema: DatabaseSchema) {
         from: r.workspace.id,
         to: r.billingCustomer.workspaceId,
       }),
+      billingOperation: r.many.billingOperation({
+        from: r.workspace.id,
+        to: r.billingOperation.workspaceId,
+      }),
+      billingPriceAccess: r.many.billingPriceAccess({
+        from: r.workspace.id,
+        to: r.billingPriceAccess.workspaceId,
+      }),
+      billingProductAccess: r.many.billingProductAccess({
+        from: r.workspace.id,
+        to: r.billingProductAccess.workspaceId,
+      }),
       billingSubscription: r.one.subscription({
         from: r.workspace.id,
         to: r.subscription.workspaceId,

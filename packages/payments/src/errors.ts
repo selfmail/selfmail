@@ -8,3 +8,8 @@ export class DatabaseError extends Data.TaggedError("DatabaseError")<{
 export class NotFoundError extends Data.TaggedError("NotFoundError")<{
   message: string;
 }> {}
+
+export class PaymentsError extends Data.TaggedError("PaymentsError")<{
+  cause: unknown;
+  message: string;
+}> {}

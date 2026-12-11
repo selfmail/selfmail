@@ -1,9 +1,13 @@
 import { Context, Effect, Layer } from "effect";
+import { checkCustomerExists } from "./operations/check-customer";
 import {
   type CheckoutParams,
   createCheckout,
 } from "./operations/create-checkout";
-import { createCustomer } from "./operations/create-customer";
+import {
+  type CreateCustomerParams,
+  createCustomer,
+} from "./operations/create-customer";
 import { decreaseSeatCount } from "./operations/decrease-seat-count";
 import { increaseSeatCount } from "./operations/increase-seat-count";
 import { webhookHandler } from "./operations/webhook";
@@ -16,8 +20,8 @@ export class StripePayments extends Context.Service<StripePayments>()(
       const stripe = yield* StripeService;
 
       return {
-        createCustomer: (email: string) =>
-          createCustomer(email).pipe(
+        createCustomer: (params: CreateCustomerParams) =>
+          createCustomer(params).pipe(
             Effect.provideService(StripeService, stripe)
           ),
 
@@ -38,6 +42,11 @@ export class StripePayments extends Context.Service<StripePayments>()(
 
         createCheckout: (params: CheckoutParams) =>
           createCheckout(params).pipe(
+            Effect.provideService(StripeService, stripe)
+          ),
+
+        checkCustomerExists: (workspaceId: string) =>
+          checkCustomerExists(workspaceId).pipe(
             Effect.provideService(StripeService, stripe)
           ),
       };
