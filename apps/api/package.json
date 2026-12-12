@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@selfmail/bullmq": "workspace:*",
-    "@selfmail/payment-processing-queue": "workspace:*",
+    "@selfmail/payment-queue": "workspace:*",
     "effect": "^4.2.1",
     "hono": "^5.0.1"
   },

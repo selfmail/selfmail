@@ -4,7 +4,7 @@ import { type PaymentJobData, parsePaymentEvent } from "./event";
 
 export const paymentQueue = defineQueue<PaymentJobData>(
   "payment-processing",
-  "process-payment"
+  "process-webhook"
 );
 
 export const webhookSecret = Config.Redacted("STRIPE_WEBHOOK_SECRET");

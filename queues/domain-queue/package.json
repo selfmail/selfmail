@@ -1,7 +1,11 @@
 {
   "name": "@selfmail/domain-in-queue",
-  "module": "src/index.ts",
+  "module": "src/queue.ts",
   "type": "module",
+  "scripts": {
+    "start": "bun src/index.ts",
+    "typecheck": "bun check"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },
@@ -15,10 +19,10 @@
     }
   },
   "dependencies": {
-    "bullmq": "^6.3.4",
-    "effect": "^4.2.0",
-    "ioredis": "^6.0.0",
-    "@selfmail/db": "workspace:*",
-    "zod": "^4.6.1"
+    "@effect/platform-bun": "^4.2.0",
+    "@selfmail/bullmq": "workspace:*",
+    "@selfmail/db-drizzle": "workspace:*",
+    "bullmq": "^6.7.13",
+    "effect": "^4.2.1"
   }
 }

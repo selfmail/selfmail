@@ -1,19 +1,31 @@
-import { Queue } from "bullmq";
-import { Effect } from "effect";
+import { defineQueue } from "@selfmail/bullmq";
+import { Config, Effect, Schema } from "effect";
 import { checkDomainRecords } from "./check-domain";
-import { connection } from "./connection";
 
-const queue = new Queue("domain-queue", {
-  connection,
+export const mailServer = Config.NonEmptyString("MAIL_SERVER_URL").pipe(
+  Config.withDefault("mail.selfmail.app")
+);
+
+export const domainJob = Schema.Struct({
+  domainId: Schema.String.check(Schema.isUUID()),
 });
 
-export const addDomainToQueue = async (domainId: string) => {
-  await queue.add(
-    "check-domain",
-    { domainId },
-    { removeOnComplete: true, removeOnFail: true }
-  );
-};
+export const domainQueue = defineQueue<typeof domainJob.Type>(
+  "domain-queue",
+  "check-domain"
+);
+
+export const addDomainToQueue = Effect.fn("DomainQueue/add")(function* (
+  domainId: string
+) {
+  const data = yield* Schema.decodeUnknownEffect(domainJob)({ domainId });
+  return yield* domainQueue.add(data, {
+    attempts: 5,
+    backoff: { type: "exponential", delay: 1000 },
+    removeOnComplete: true,
+    removeOnFail: true,
+  });
+});
 
 interface VerifyDomainRecordsInput {
   domain: { id: string; domain: string };
@@ -25,26 +37,7 @@ export const verifyDomainRecordsExternal = ({
   verificationToken,
 }: VerifyDomainRecordsInput) =>
   Effect.runPromise(
-    Effect.gen(function* () {
-      const records = yield* checkDomainRecords({
-        domain: domain.domain,
-        verificationToken,
-      });
-
-      yield* Effect.forEach(Object.entries(records), ([type, record]) => {
-        const log = record.valid ? Effect.logInfo : Effect.logWarning;
-        return log(
-          `${type.toUpperCase()} record ${record.valid ? "valid" : "invalid"}`,
-          {
-            domainId: domain.id,
-            ...record,
-          }
-        );
-      });
-
-      return {
-        verified: Object.values(records).every((record) => record.valid),
-        records,
-      };
-    })
+    Effect.flatMap(mailServer, (server) =>
+      checkDomainRecords({ domain: domain.domain, verificationToken }, server)
+    )
   );

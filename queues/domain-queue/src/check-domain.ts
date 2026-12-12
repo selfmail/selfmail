@@ -1,102 +1,98 @@
-import { resolveMx, resolveTxt } from "node:dns/promises";
-import { Data, Effect } from "effect";
-import { AppConfig } from "./config";
+import dns from "node:dns/promises";
+import { Effect, Predicate, Result, Schedule } from "effect";
 
-class DnsLookupError extends Data.TaggedError("DnsLookupError")<{
-  hostname: string;
-  cause: unknown;
-}> {}
+interface DomainRecordsInput {
+  domain: string;
+  verificationToken: string;
+}
+
+const transientDnsCodes = new Set([
+  "EAI_AGAIN",
+  "ETIMEOUT",
+  "ESERVFAIL",
+  "ECONNREFUSED",
+]);
+
+function checkRecord<T>(
+  type: "MX" | "TXT",
+  hostname: string,
+  expected: string,
+  lookup: () => Promise<T[]>,
+  matches: (record: T) => boolean
+) {
+  return Effect.gen(function* () {
+    const result = yield* Effect.tryPromise(lookup).pipe(
+      Effect.retry({
+        times: 2,
+        schedule: Schedule.exponential("100 millis"),
+        while: ({ cause }) =>
+          Predicate.hasProperty(cause, "code") &&
+          transientDnsCodes.has(String(cause.code)),
+      }),
+      Effect.result
+    );
+    const actual = Result.getOrElse(result, () => []);
+    return {
+      type,
+      hostname,
+      expected,
+      actual,
+      valid: actual.some(matches),
+      error: Result.isFailure(result)
+        ? "DNS lookup failed or record is missing"
+        : null,
+    };
+  });
+}
 
 const trailingDot = /\.$/;
-
 const normalizeHostname = (value: string) =>
   value.toLowerCase().replace(trailingDot, "");
 
-const verifyMx = (hostname: string, expectedExchange: string) =>
-  Effect.tryPromise({
-    try: () => resolveMx(hostname),
-    catch: (cause) => new DnsLookupError({ hostname, cause }),
-  }).pipe(
-    Effect.map((records) => ({
-      type: "MX" as const,
-      hostname,
-      valid: records.some(
-        ({ exchange }) =>
-          normalizeHostname(exchange) === normalizeHostname(expectedExchange)
-      ),
-      expected: expectedExchange,
-      actual: records,
-      error: null as string | null,
-    })),
-    Effect.catchTag("DnsLookupError", () =>
-      Effect.succeed({
-        type: "MX" as const,
-        hostname,
-        valid: false,
-        expected: expectedExchange,
-        actual: [],
-        error: "DNS lookup failed or record is missing",
-      })
-    )
+const verifyMx = (hostname: string, expected: string) =>
+  checkRecord(
+    "MX",
+    hostname,
+    expected,
+    () => dns.resolveMx(hostname),
+    ({ exchange }) =>
+      normalizeHostname(exchange) === normalizeHostname(expected)
   );
 
 const verifyTxt = (hostname: string, expected: string) =>
-  Effect.tryPromise({
-    try: () => resolveTxt(hostname),
-    catch: (cause) => new DnsLookupError({ hostname, cause }),
-  }).pipe(
-    Effect.map((records) => {
-      const values = records.map((parts) => parts.join(""));
-
-      return {
-        type: "TXT" as const,
-        hostname,
-        valid: values.includes(expected),
-        expected,
-        actual: values,
-        error: null as string | null,
-      };
-    }),
-    Effect.catchTag("DnsLookupError", () =>
-      Effect.succeed({
-        type: "TXT" as const,
-        hostname,
-        valid: false,
-        expected,
-        actual: [],
-        error: "DNS lookup failed or record is missing",
-      })
-    )
+  checkRecord(
+    "TXT",
+    hostname,
+    expected,
+    async () => (await dns.resolveTxt(hostname)).map((parts) => parts.join("")),
+    (value) => value === expected
   );
 
-export const checkDomainRecords = Effect.fn("CheckDomainRecords")(
-  function* (domain: { domain: string; verificationToken: string }) {
-    const config = yield* AppConfig;
-
-    return yield* Effect.all(
+export const checkDomainRecords = Effect.fn("DomainQueue/checkRecords")(
+  function* (
+    { domain, verificationToken }: DomainRecordsInput,
+    server: string
+  ) {
+    const records = yield* Effect.all(
       {
-        mx: verifyMx(domain.domain, config.mailServerUrl),
-
-        spf: verifyTxt(
-          domain.domain,
-          `v=spf1 include:_spf.${config.mailServerUrl} ~all`
-        ),
-
+        mx: verifyMx(domain, server),
+        spf: verifyTxt(domain, `v=spf1 include:_spf.${server} ~all`),
         dkim: verifyTxt(
-          `selfmail._domainkey.${domain.domain}`,
+          `selfmail._domainkey.${domain}`,
           "v=DKIM1; k=rsa; p=YOUR_PUBLIC_KEY"
         ),
-
         verification: verifyTxt(
-          `_selfmail.${domain.domain}`,
-          `selfmail-verification=${domain.verificationToken}`
+          `_selfmail.${domain}`,
+          `selfmail-verification=${verificationToken}`
         ),
-
-        dmarc: verifyTxt(`_dmarc.${domain.domain}`, "v=DMARC1; p=none"),
+        dmarc: verifyTxt(`_dmarc.${domain}`, "v=DMARC1; p=none"),
       },
-      {
-        concurrency: "unbounded",
-      }
+      { concurrency: "unbounded" }
     );
+
+    return {
+      verified: Object.values(records).every((record) => record.valid),
+      records,
+    };
   }
 );

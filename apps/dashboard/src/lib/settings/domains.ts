@@ -1,11 +1,15 @@
 import crypto from "node:crypto";
+import { BullMQLive } from "@selfmail/bullmq";
 import { db } from "@selfmail/db";
+import { db as drizzle, schema } from "@selfmail/db-drizzle";
 import {
 	addDomainToQueue,
 	verifyDomainRecordsExternal,
 } from "@selfmail/domain-in-queue";
 import { permissions } from "@selfmail/permissions";
 import { createServerFn } from "@tanstack/react-start";
+import { and, eq } from "drizzle-orm";
+import { Effect } from "effect";
 import z from "zod";
 import { authMiddleware } from "#/utils/auth";
 export const getWorkspaceDomains = createServerFn({
@@ -34,7 +38,7 @@ export const getWorkspaceDomains = createServerFn({
 			permissions: ["domains:add", "domains:delete", "domains:update"],
 		});
 
-		const domains = await db.domain.findMany({
+		const domains = await drizzle.query.domain.findMany({
 			where: {
 				workspaceId,
 			},
@@ -86,10 +90,9 @@ export const addNewDomain = createServerFn({
 			}
 
 			// Check whether domain is already part of a workspace
-			const existingDomain = await db.domain.findUnique({
-				where: {
-					domain,
-				},
+			const existingDomain = await drizzle.query.domain.findFirst({
+				where: { domain },
+				columns: { id: true },
 			});
 
 			if (existingDomain) {
@@ -103,21 +106,32 @@ export const addNewDomain = createServerFn({
 				.update(verificationToken)
 				.digest("hex");
 
-			const newDomain = await db.domain.create({
-				data: {
-					domain,
-					workspaceId,
-					verified: false,
-					verificationToken: tokenHash,
-				},
-			});
+			const [newDomain] = await drizzle
+				.insert(schema.domain)
+				.values({ domain, workspaceId, verificationToken: tokenHash })
+				.returning({ id: schema.domain.id });
 
-			// Enqueue a new job to verify the domain after certain period of time
-			addDomainToQueue(newDomain.id);
+			if (!newDomain) {
+				throw new Error("Could not create domain");
+			}
+
+			// The domain is already saved and can still be verified manually.
+			await Effect.runPromise(
+				addDomainToQueue(newDomain.id).pipe(
+					Effect.provide(BullMQLive),
+					Effect.timeout("5 seconds"),
+					Effect.catch((error) =>
+						Effect.logError("Could not queue domain check", {
+							domainId: newDomain.id,
+							reason: error._tag,
+						}),
+					),
+				),
+			);
 
 			return {
 				token: verificationToken,
-				domain: newDomain.domain,
+				domain,
 			};
 		},
 	);
@@ -161,23 +175,19 @@ export const removeDomain = createServerFn({
 				throw new Error("You do not have permission to delete domains");
 			}
 
-			// Check whether domain exists
-			const existingDomain = await db.domain.findUnique({
-				where: {
-					id: domainId,
-					workspaceId,
-				},
-			});
+			const [deleted] = await drizzle
+				.delete(schema.domain)
+				.where(
+					and(
+						eq(schema.domain.id, domainId),
+						eq(schema.domain.workspaceId, workspaceId),
+					),
+				)
+				.returning({ id: schema.domain.id });
 
-			if (!existingDomain) {
+			if (!deleted) {
 				throw new Error("Domain not found");
 			}
-
-			await db.domain.delete({
-				where: {
-					id: domainId,
-				},
-			});
 
 			return { success: true };
 		},
@@ -223,7 +233,8 @@ export const verifyDomain = createServerFn({
 			}
 
 			// Check whether domain exists
-			const existingDomain = await db.domain.findUnique({
+			const existingDomain = await drizzle.query.domain.findFirst({
+				columns: { id: true, domain: true, verificationToken: true },
 				where: {
 					id: domainId,
 					workspaceId,
@@ -252,16 +263,21 @@ export const verifyDomain = createServerFn({
 				);
 			}
 
-			// update domain
-			await db.domain.update({
-				where: {
-					id: domainId,
-				},
-				data: {
-					verified: true,
-					verifiedAt: new Date(),
-				},
-			});
+			const [verified] = await drizzle
+				.update(schema.domain)
+				.set({ verified: true, verifiedAt: new Date() })
+				.where(
+					and(
+						eq(schema.domain.id, domainId),
+						eq(schema.domain.workspaceId, workspaceId),
+						eq(schema.domain.verified, false),
+					),
+				)
+				.returning({ id: schema.domain.id });
+
+			if (!verified) {
+				throw new Error("Domain not found or already verified");
+			}
 
 			return { success: true };
 		},

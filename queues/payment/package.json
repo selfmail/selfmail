@@ -1,5 +1,5 @@
 {
-  "name": "@selfmail/payment-processing-queue",
+  "name": "@selfmail/payment-queue",
   "module": "src/queue.ts",
   "type": "module",
   "exports": {

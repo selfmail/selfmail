@@ -1,129 +1,25 @@
-import { type Job, UnrecoverableError, Worker } from "bullmq";
-import { Effect, Match, Schema } from "effect";
-import { checkDomainRecords } from "./check-domain";
-import { connection } from "./connection";
-import { DatabaseLive } from "./db";
-import { findDomain } from "./find-domain";
+import { BunRuntime } from "@effect/platform-bun";
+import { BullMQLive } from "@selfmail/bullmq";
+import { PgClient, PgClientLive } from "@selfmail/db-drizzle";
+import { Effect, Layer } from "effect";
+import { runDomainWorker } from "./worker";
 
-const jobSchema = Schema.Struct({ domainId: Schema.String });
+const program = Effect.gen(function* () {
+  const db = yield* PgClient;
 
-new Worker(
-  "domain-queue",
+  yield* runDomainWorker((id) =>
+    db.query.domain.findFirst({
+      where: { id },
+      columns: {
+        domain: true,
+        verificationToken: true,
+        verified: true,
+        verifiedAt: true,
+      },
+    })
+  );
+});
 
-  async (job: Job<unknown>) => {
-    const program = Effect.gen(function* () {
-      const { domainId } = yield* Schema.decodeUnknownEffect(jobSchema)(
-        job.data
-      );
-
-      const domain = yield* findDomain(domainId);
-
-      yield* Effect.logInfo("Domain loaded", {
-        domainId: domain.id,
-      });
-
-      if (domain.verified && domain.verifiedAt) {
-        yield* Effect.logInfo("Domain is verified", {
-          domainId: domain.id,
-          verifiedAt: domain.verifiedAt,
-        });
-
-        return `Domain ${domain.id} is verified`;
-      }
-
-      const records = yield* checkDomainRecords({
-        domain: domain.domain,
-        verificationToken: domain.verificationToken,
-      });
-
-      const checks = [
-        ["MX", records.mx],
-        ["SPF", records.spf],
-        ["DKIM", records.dkim],
-        ["Verification", records.verification],
-        ["DMARC", records.dmarc],
-      ] as const;
-
-      const invalidRecords = checks.filter(([, record]) => !record.valid);
-
-      yield* Effect.forEach(invalidRecords, ([type, record]) =>
-        Effect.logWarning(`${type} record invalid`, {
-          domainId: domain.id,
-          expected: record.expected,
-          actual: record.actual,
-        })
-      );
-
-      if (invalidRecords.length === 0) {
-        yield* Effect.logInfo("All DNS records are valid", {
-          domainId: domain.id,
-        });
-      }
-
-      yield* Effect.logInfo("Domain records checked", {
-        domainId: domain.id,
-        records,
-      });
-
-      return {
-        domainId: domain.id,
-        verified: invalidRecords.length === 0,
-      };
-    }).pipe(
-      Effect.provide(DatabaseLive),
-
-      Effect.tapCause((cause) =>
-        Effect.logError("Domain job failed", {
-          jobId: job.id,
-          cause,
-        })
-      )
-    );
-
-    type DomainJobError = Effect.Error<typeof program>;
-
-    const toBullMqError = (error: DomainJobError): Error =>
-      Match.value(error).pipe(
-        Match.tag("DatabaseError", (error) =>
-          error.retryable
-            ? error
-            : new UnrecoverableError(
-                `Database query failed for domain ${error.domainId}`
-              )
-        ),
-
-        Match.tag(
-          "DomainNotFoundError",
-          (error) =>
-            new UnrecoverableError(`Domain ${error.domainId} not found`)
-        ),
-
-        Match.tag(
-          "ConfigError",
-          () => new UnrecoverableError("Invalid configuration for domain job")
-        ),
-
-        Match.tag(
-          "SchemaError",
-          () => new UnrecoverableError("Invalid domain job payload")
-        ),
-
-        Match.exhaustive
-      );
-
-    await Effect.runPromise(
-      program.pipe(
-        Effect.match({
-          onFailure: (error) => {
-            throw toBullMqError(error);
-          },
-          onSuccess: (value) => value,
-        })
-      )
-    );
-  },
-
-  {
-    connection,
-  }
+BunRuntime.runMain(
+  program.pipe(Effect.provide(Layer.merge(BullMQLive, PgClientLive)))
 );

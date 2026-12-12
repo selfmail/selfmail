@@ -1,4 +1,4 @@
-# @selfmail/payment-processing-queue
+# @selfmail/payment-queue
 
 To install dependencies:
 
