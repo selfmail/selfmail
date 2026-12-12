@@ -1,11 +1,18 @@
-import { Elysia } from "elysia";
-import { payments } from "./payments";
+import { Hono } from "hono";
+import { paymentRuntime, payments } from "./payments";
 
-const app = new Elysia()
-  .use(payments)
-  .get("/", () => "Hello Elysia")
-  .listen(3000);
+const app = new Hono();
 
-console.log(
-  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
-);
+app.get("/health", (context) => context.json({ status: "ok" }));
+app.route("/payments", payments);
+
+if (import.meta.main) {
+  const shutdown = async () => {
+    await paymentRuntime.dispose();
+    process.exit(0);
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+}
+
+export default app;

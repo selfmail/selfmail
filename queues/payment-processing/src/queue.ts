@@ -1,27 +1,26 @@
-import { Queue } from "bullmq";
-import { Effect } from "effect";
-import { connection } from "./connection";
-import {
-  getWebhookSecret,
-  type PaymentJobData,
-  parsePaymentEvent,
-} from "./event";
+import { defineQueue } from "@selfmail/bullmq";
+import { Config, Effect, Redacted } from "effect";
+import { type PaymentJobData, parsePaymentEvent } from "./event";
 
-const queue = new Queue<PaymentJobData>("payment-processing", {
-  connection,
-});
+export const paymentQueue = defineQueue<PaymentJobData>(
+  "payment-processing",
+  "process-payment"
+);
 
-export const addPaymentToQueue = async (payload: string, signature: string) => {
-  const data: PaymentJobData = { payload, signature, receivedAt: Date.now() };
-  const event = await Effect.runPromise(
-    parsePaymentEvent(data, getWebhookSecret())
-  );
+export const webhookSecret = Config.Redacted("STRIPE_WEBHOOK_SECRET");
 
-  await queue.add("process-payment", data, {
+export const addPaymentToQueue = Effect.fn("PaymentQueue/add")(function* (
+  payload: string,
+  signature: string
+) {
+  const data = { payload, signature, receivedAt: Date.now() };
+  const secret = Redacted.value(yield* webhookSecret);
+  const event = yield* parsePaymentEvent(data, secret);
+
+  return yield* paymentQueue.add(data, {
     jobId: event.id,
     attempts: 5,
     backoff: { type: "exponential", delay: 1000 },
     removeOnComplete: { age: 86_400 },
-    removeOnFail: false,
   });
-};
+});

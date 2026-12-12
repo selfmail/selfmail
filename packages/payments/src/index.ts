@@ -1,13 +1,15 @@
 import { StripePaymentsLive } from "@selfmail/payments-processor-stripe";
 import { Context, Effect, Layer } from "effect";
 import { type CheckoutParams, checkout } from "./operations/checkout";
+import { webhooks } from "./operations/webhooks";
 
 export class PaymentsService extends Context.Service<PaymentsService>()(
   "selfmail/Payments",
   {
-    make: Effect.sync(() => {
+    make: Effect.gen(function* () {
       return {
         checkout: (params: CheckoutParams) => checkout(params),
+        processWebhooks: yield* webhooks,
       };
     }),
   }

@@ -1,6 +1,9 @@
-import { UnrecoverableError } from "bullmq";
-import { Effect, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 import Stripe from "stripe";
+
+export class InvalidPaymentEvent extends Data.TaggedError(
+  "InvalidPaymentEvent"
+) {}
 
 export interface PaymentJobData {
   payload: string;
@@ -11,7 +14,7 @@ export interface PaymentJobData {
 const jobSchema = Schema.Struct({
   payload: Schema.String,
   signature: Schema.String,
-  receivedAt: Schema.Number,
+  receivedAt: Schema.Int.check(Schema.isGreaterThan(0)),
 });
 
 const eventSchema = Schema.Struct({
@@ -25,33 +28,18 @@ export const parsePaymentEvent = (data: unknown, webhookSecret: string) =>
   Effect.gen(function* () {
     const job = yield* Schema.decodeUnknownEffect(jobSchema)(data);
 
-    const event = yield* Effect.tryPromise({
-      try: async () => {
-        if (!Number.isSafeInteger(job.receivedAt) || job.receivedAt <= 0) {
-          throw new Error("Invalid webhook receipt time");
-        }
-
-        // Use the server's receipt time so queue delays do not expire valid signatures.
-        return await Stripe.webhooks.constructEventAsync(
-          job.payload,
-          job.signature,
-          webhookSecret,
-          undefined,
-          undefined,
-          job.receivedAt
-        );
-      },
-      catch: () => new UnrecoverableError("Invalid Stripe webhook event"),
-    });
+    // Use the server's receipt time so queue delays do not expire valid signatures.
+    const event = yield* Effect.tryPromise(() =>
+      Stripe.webhooks.constructEventAsync(
+        job.payload,
+        job.signature,
+        webhookSecret,
+        undefined,
+        undefined,
+        job.receivedAt
+      )
+    );
 
     yield* Schema.decodeUnknownEffect(eventSchema)(event);
     return event;
-  });
-
-export const getWebhookSecret = () => {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret) {
-    throw new Error("STRIPE_WEBHOOK_SECRET is required");
-  }
-  return secret;
-};
+  }).pipe(Effect.mapError(() => new InvalidPaymentEvent()));

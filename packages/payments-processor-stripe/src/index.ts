@@ -35,10 +35,7 @@ export class StripePayments extends Context.Service<StripePayments>()(
             Effect.provideService(StripeService, stripe)
           ),
 
-        processWebhooks: (payload: string) =>
-          webhookHandler(payload).pipe(
-            Effect.provideService(StripeService, stripe)
-          ),
+        processWebhooks: webhookHandler,
 
         createCheckout: (params: CheckoutParams) =>
           createCheckout(params).pipe(

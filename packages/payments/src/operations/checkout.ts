@@ -99,10 +99,10 @@ export const checkout = Effect.fn("payments/checkout")(function* (
   const checkout = yield* stripe.createCheckout({
     cancelUrl: `${config.selfmailBaseUrl}/${params.workspaceId}/settings/billing`,
     successUrl: `${config.selfmailBaseUrl}/${params.workspaceId}/settings/billing`,
-    priceId: params.priceId,
+    priceId: price.stripePriceId,
     checkoutId: randomCheckoutId,
     customerId,
-    quantity: 1,
+    quantity: params.seats ?? 1,
     metadata: {
       workspaceId: params.workspaceId,
     },
@@ -136,7 +136,7 @@ export const checkout = Effect.fn("payments/checkout")(function* (
     },
   });
 
-  // TODO: add logs and audit logs
+  // TODO: add logs, audit logs and product analytics events
 
   return checkout;
 });

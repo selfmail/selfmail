@@ -1,85 +1,62 @@
-import IORedis, { type Redis } from "ioredis";
+import { Context, Data, Effect, Layer } from "effect";
+import { Redis } from "ioredis";
 
-export interface RateLimitResult {
-  allowed: boolean;
-  limit: number;
-  remaining: number;
-  resetAt: Date;
+interface RedisConnectionParams {
+  host: string;
+  port: number;
+  password?: string;
 }
 
-export interface RateLimiterOptions {
-  url?: string;
-  limit?: number;
-  windowSeconds?: number;
-  keyPrefix?: string;
+class RedisConnectionError extends Data.TaggedError(
+  "RedisService/RedisConnectionError"
+)<{
+  message: string;
+  cause: unknown;
+}> {}
+
+export class RedisService extends Context.Service<RedisService>()(
+  "selfmail/RedisService",
+  {
+    make: Effect.sync(() =>
+      Effect.fn("RedisServiceConnection")(function* (
+        params: RedisConnectionParams
+      ) {
+        // Create new Redis Ressource, and ensure it is properly released when no longer needed
+        const redis = yield* Effect.acquireRelease(
+          Effect.try({
+            try: () =>
+              new Redis({
+                host: params.host,
+                port: params.port,
+                password: params.password,
+                maxRetriesPerRequest: 1,
+              }),
+            catch: (error) =>
+              new RedisConnectionError({
+                message: "Could not create a Redis client",
+                cause: error,
+              }),
+          }),
+          (redis) => Effect.sync(() => redis.disconnect())
+        );
+
+        yield* Effect.tryPromise({
+          try: () => redis.connect(),
+          catch: (error) =>
+            new RedisConnectionError({
+              message: "Could not establish a connection to Redis",
+              cause: error,
+            }),
+        });
+
+        yield* Effect.logInfo("Redis connected");
+
+        return redis;
+      })
+    ),
+  }
+) {
+  static readonly layer = Layer.effect(this, this.make);
 }
 
-export class RateLimitRedisError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "RateLimitRedisError";
-  }
-}
-
-const clients = new Map<string, Redis>();
-
-const getClient = (url: string) => {
-  const existingClient = clients.get(url);
-
-  if (existingClient) {
-    return existingClient;
-  }
-
-  const client = new IORedis(url, {
-    maxRetriesPerRequest: 1,
-  });
-
-  clients.set(url, client);
-  return client;
-};
-
-export class Ratelimit {
-  private readonly client: Redis;
-  private readonly limit: number;
-  private readonly windowSeconds: number;
-  private readonly keyPrefix: string;
-
-  constructor(options: RateLimiterOptions = {}) {
-    const url =
-      options.url ?? process.env.REDIS_URL ?? "redis://localhost:6379";
-
-    this.client = getClient(url);
-    this.limit = options.limit ?? 100;
-    this.windowSeconds = options.windowSeconds ?? 3600;
-    this.keyPrefix = options.keyPrefix ?? "ratelimit";
-  }
-
-  async check(identifier: string): Promise<RateLimitResult> {
-    const key = `${this.keyPrefix}:${identifier}`;
-
-    const count = await this.client.incr(key);
-
-    if (count === 1) {
-      await this.client.expire(key, this.windowSeconds);
-    }
-
-    const ttl = await this.client.ttl(key);
-    const resetAt = new Date(Date.now() + ttl * 1000);
-
-    return {
-      allowed: count <= this.limit,
-      limit: this.limit,
-      remaining: Math.max(0, this.limit - count),
-      resetAt,
-    };
-  }
-
-  async reset(identifier: string): Promise<void> {
-    const key = `${this.keyPrefix}:${identifier}`;
-    await this.client.del(key);
-  }
-
-  disconnect(): void {
-    this.client.disconnect();
-  }
-}
+export const RedisLive = RedisService.layer;

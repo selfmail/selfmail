@@ -5,6 +5,12 @@
   "scripts": {
     "typecheck": "bun check"
   },
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    }
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },

@@ -1,24 +1,20 @@
 {
   "name": "@selfmail/api",
-  "version": "1.0.50",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "bun run --watch src/index.ts"
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@polar-sh/elysia": "latest",
-    "@polar-sh/sdk": "latest",
-    "bullmq": "^5.61.2",
-    "effect": "^4.2.0",
-    "elysia": "latest",
-    "ioredis": "latest",
-    "zod": "^4.1.12"
+    "@selfmail/bullmq": "workspace:*",
+    "@selfmail/payment-processing-queue": "workspace:*",
+    "effect": "^4.2.1",
+    "hono": "^5.0.1"
   },
   "devDependencies": {
-    "bun-types": "latest",
-    "@selfmail/db": "workspace:*",
-    "services": "workspace:*",
-    "transactional": "workspace:*"
-  },
-  "module": "src/index.js"
+    "@types/bun": "latest",
+    "typescript": "^5.9.3"
+  }
 }

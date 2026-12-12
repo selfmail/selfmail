@@ -1,6 +1,6 @@
 {
   "name": "@selfmail/payment-processing-queue",
-  "module": "src/index.ts",
+  "module": "src/queue.ts",
   "type": "module",
   "exports": {
     ".": {
@@ -9,6 +9,7 @@
     }
   },
   "scripts": {
+    "start": "bun src/index.ts",
     "typecheck": "bun check"
   },
   "devDependencies": {
@@ -18,9 +19,11 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "bullmq": "^6.3.15",
-    "effect": "^4.2.0",
-    "ioredis": "^6.0.0",
-    "stripe": "^23.1.0"
+    "@effect/platform-bun": "^4.2.0",
+    "@selfmail/bullmq": "workspace:*",
+    "@selfmail/payments": "workspace:*",
+    "bullmq": "^6.7.13",
+    "effect": "^4.2.1",
+    "stripe": "^23.3.0"
   }
 }
